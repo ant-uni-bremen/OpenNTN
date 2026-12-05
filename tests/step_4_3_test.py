@@ -9,11 +9,14 @@
 # The spatial correlation is calculated as exp(d*c) for correlated parameters, in which d is the 2d distance and c is the correlation factor, which
 # is equal to -1/the value in the corresponding table. 
 
+import json
+import os
+
 from openntn import utils   # The code to test
 import unittest   # The test framework
 
 import pytest
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 import numpy as np
 import torch
 import math
@@ -42,6 +45,83 @@ def create_bs_ant(carrier_frequency):
 
 def square_matrix(mat):
     return torch.matmul(mat,mat.adjoint())
+
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
+                       "tr38811_v15.4.0.json"), encoding="ascii") as _f:
+    TABLES = json.load(_f)["tables"]
+# The parameter tables of the rural scenario per band and link state (True for LOS)
+RURAL_TABLES = {("s_band", True): "6.7.2-7a", ("ka_band", True): "6.7.2-7b",
+                ("s_band", False): "6.7.2-8a", ("ka_band", False): "6.7.2-8b"}
+# The LSPs in the order of the scenario
+LSPS = ("DS", "ASD", "ASA", "SF", "K", "ZSA", "ZSD")
+
+
+def _check_rural_spatial_correlation(direction, carrier_frequency, band):
+    # The correlation distances of Tables 6.7.2-7a to 6.7.2-8b, read from the test
+    # tables; the rural NLOS tables give that of K as N/A, for which the parameter files
+    # hold 1 m, as the other NLOS files. The expected factor is computed as in Test_SUR.
+    ut_array = create_ut_ant(carrier_frequency)
+    bs_array = create_bs_ant(carrier_frequency)
+    for index, elevation_angle in enumerate([10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0,
+                                             80.0, 90.0]):
+        distances = {}
+        for los in (True, False):
+            rows = TABLES[RURAL_TABLES[(band, los)]]["rows"]
+            values = [rows[f"corr_dist_{lsp}"][index] for lsp in LSPS]
+            distances[los] = [1.0 if v == "N/A" else float(v) for v in values]
+        channel_model = Rural(carrier_frequency=carrier_frequency,
+                              ut_array=ut_array,
+                              bs_array=bs_array,
+                              direction=direction,
+                              elevation_angle=elevation_angle,
+                              enable_pathloss=True,
+                              enable_shadow_fading=True)
+        topology = utils.gen_single_sector_topology(
+            batch_size=100, num_ut=100, scenario="rur", elevation_angle=elevation_angle,
+            bs_height=600000.0)
+        channel_model.set_topology(*topology)
+        scenario = channel_model._scenario
+        indoor = torch.unsqueeze(scenario.indoor, 1).repeat(1, scenario.num_bs, 1)
+        los_ut = scenario.los
+        los_pair_bool = torch.logical_and(torch.unsqueeze(los_ut, 3),
+                                          torch.unsqueeze(los_ut, 2))
+        nlos_ut = torch.logical_and(torch.logical_not(los_ut),
+                                    torch.logical_not(indoor))
+        nlos_pair_bool = torch.logical_and(torch.unsqueeze(nlos_ut, 3),
+                                           torch.unsqueeze(nlos_ut, 2))
+        o2i_pair_bool = torch.logical_and(torch.unsqueeze(indoor, 3),
+                                          torch.unsqueeze(indoor, 2))
+        one = torch.tensor(1.0, dtype=scenario.dtype, device=scenario.device)
+        filtering_matrices = []
+        distance_scaling_matrices = []
+        for k in range(len(LSPS)):
+            filtering_matrix = torch.eye(
+                scenario.num_ut, scenario.num_ut, dtype=scenario.dtype,
+                device=scenario.device).expand(
+                scenario.batch_size, scenario.num_bs, scenario.num_ut,
+                scenario.num_ut).clone()
+            distance_scaling_matrix = torch.where(los_ut, distances[True][k],
+                                                  distances[False][k])
+            distance_scaling_matrix = torch.unsqueeze(
+                distance_scaling_matrix, 3).repeat(1, 1, 1, scenario.num_ut)
+            distance_scaling_matrix = -1. / (distance_scaling_matrix + 1e-12)
+            filtering_matrix = torch.where(los_pair_bool, one, filtering_matrix)
+            filtering_matrix = torch.where(nlos_pair_bool, one, filtering_matrix)
+            filtering_matrix = torch.where(o2i_pair_bool, one, filtering_matrix)
+            filtering_matrices.append(filtering_matrix)
+            distance_scaling_matrices.append(distance_scaling_matrix)
+        filtering_matrices = torch.stack(filtering_matrices, dim=2)
+        distance_scaling_matrices = torch.stack(distance_scaling_matrices, dim=2)
+        ut_dist_2d = torch.unsqueeze(torch.unsqueeze(scenario.matrix_ut_distance_2d, 1),
+                                     2)
+        spatial_lsp_correlation = (torch.exp(ut_dist_2d * distance_scaling_matrices)
+                                   * filtering_matrices)
+        spatial_lsp_correlation = torch.linalg.cholesky_ex(spatial_lsp_correlation).L
+        difference = (channel_model._lsp_sampler._spatial_lsp_correlation_matrix_sqrt
+                      - spatial_lsp_correlation)
+        assert torch.all(torch.abs(difference) < 1e-6), (
+            f"{direction}, {band}, {elevation_angle} degrees")
 
 
 
@@ -1583,6 +1663,22 @@ class Test_SUR(unittest.TestCase):
 
             assert torch.all(difference)
 
+
+
+
+class Test_RUR(unittest.TestCase):
+
+    def test_s_band_dl(self):
+        _check_rural_spatial_correlation("downlink", 2.2e9, "s_band")
+
+    def test_s_band_ul(self):
+        _check_rural_spatial_correlation("uplink", 2.0e9, "s_band")
+
+    def test_ka_band_dl(self):
+        _check_rural_spatial_correlation("downlink", 20.0e9, "ka_band")
+
+    def test_ka_band_ul(self):
+        _check_rural_spatial_correlation("uplink", 30.0e9, "ka_band")
 
 
 if __name__ == '__main__':

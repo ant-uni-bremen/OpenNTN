@@ -11,6 +11,15 @@
 #
 #     python <path to this file> --regenerate
 #
+# It writes the references of the dense urban, urban and sub-urban scenarios and
+# reference_outputs/environment.json. The references of one scenario are rebuilt alone
+# with its name, for example those of the rural scenario with
+#
+#     python <path to this file> --regenerate rural
+#
+# which writes reference_outputs/rural.npz only and refuses to write in an environment
+# other than that of environment.json, so that the file describes every reference.
+#
 # Environment: reference_outputs/environment.json records the Python, PyTorch, Sionna
 # and NumPy versions, the CPU, the CPU capability of PyTorch (the instruction set of its
 # vectorized kernels) and the thread count with which the references were produced.
@@ -43,7 +52,7 @@
 # state does not have: the generation of the rays sets the delay of such a cluster to
 # 1 s before the normalization, scales it by 1/C_tau of TR 38.901, eq. (7.5-3), on LOS
 # links, and gives the cluster no power. In the stored references the placeholders
-# reach 12.65 s and the other delays 2.4e-6 s, so an absolute term taken from the
+# reach 12.76 s and the other delays 2.4e-6 s, so an absolute term taken from the
 # largest delay would let a delay of a path with power change by its own size. The
 # delays above PLACEHOLDER_DELAY are therefore compared on their own, and the absolute
 # term of the other delays comes from the largest of them. LoS states must be equal.
@@ -59,7 +68,7 @@ import pytest
 import torch
 from sionna.phy import config
 
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 from openntn import utils
 
 REFERENCE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reference_outputs")
@@ -93,6 +102,7 @@ SCENARIOS = {
     "dense_urban": (DenseUrban, "dur"),
     "urban": (Urban, "urb"),
     "sub_urban": (SubUrban, "sur"),
+    "rural": (Rural, "rur"),
 }
 # Same carrier frequencies as the other tests of the suite.
 CARRIER_FREQUENCY = {
@@ -128,6 +138,11 @@ FORCED_STATES.update({
     ("sub_urban", band, direction, elevation_angle): (False, num_clusters)
     for band in BANDS for direction in DIRECTIONS
     for elevation_angle, num_clusters in ((30.0, 4), (60.0, 3), (90.0, 3))
+})
+FORCED_STATES.update({
+    ("rural", band, direction, elevation_angle): (False, 2)
+    for band in BANDS for direction in DIRECTIONS
+    for elevation_angle in (30.0, 60.0, 90.0)
 })
 
 
@@ -300,8 +315,10 @@ def _describe(env):
 
 
 def regenerate():
+    """Write the references of the dense urban, urban and sub-urban scenarios and the
+    environment in which they were produced."""
     os.makedirs(REFERENCE_DIR, exist_ok=True)
-    for scenario in SCENARIOS:
+    for scenario in ("dense_urban", "urban", "sub_urban"):
         results = compute_all(scenario)
         path = os.path.join(REFERENCE_DIR, scenario + ".npz")
         np.savez_compressed(path, **results)
@@ -310,6 +327,20 @@ def regenerate():
         json.dump(environment(), f, indent=1)
         f.write("\n")
     print(f"wrote {ENVIRONMENT_FILE}")
+
+
+def regenerate_scenario(scenario):
+    """Write the references of one scenario alone, in the environment of
+    environment.json only."""
+    with open(ENVIRONMENT_FILE, encoding="utf-8") as f:
+        recorded = json.load(f)
+    if environment() != recorded:
+        sys.exit(f"not written: the environment ({_describe(environment())}) is not "
+                 f"that of {ENVIRONMENT_FILE} ({_describe(recorded)})")
+    results = compute_all(scenario)
+    path = os.path.join(REFERENCE_DIR, scenario + ".npz")
+    np.savez_compressed(path, **results)
+    print(f"wrote {path} ({len(results)} arrays)")
 
 
 class ReferenceOutputs(unittest.TestCase):
@@ -383,9 +414,18 @@ class ReferenceOutputs(unittest.TestCase):
     def test_sub_urban(self):
         self._check_scenario("sub_urban")
 
+    def test_rural(self):
+        self._check_scenario("rural")
+
 
 if __name__ == "__main__":
     if "--regenerate" in sys.argv:
-        regenerate()
+        names = sys.argv[sys.argv.index("--regenerate") + 1:]
+        if not names:
+            regenerate()
+        elif len(names) == 1 and names[0] in SCENARIOS:
+            regenerate_scenario(names[0])
+        else:
+            sys.exit(f"--regenerate takes no scenario or one of {', '.join(SCENARIOS)}")
     else:
         unittest.main()

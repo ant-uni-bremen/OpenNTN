@@ -7,16 +7,26 @@
 # to be correct here.
 # Step 5 has no easily measurable output, so that a mockup 
 
+import json
+import os
+
 from openntn import utils   # The code to test
 import unittest   # The test framework
 
 import pytest
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 import numpy as np
 import torch
 import math
 from sionna.phy.utils import uniform
 from sionna.phy import config
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
+                       "tr38811_v15.4.0.json"), encoding="ascii") as _f:
+    TABLES = json.load(_f)["tables"]
+# The parameter tables of the rural scenario per band and link state (True for LOS)
+RURAL_TABLES = {("s_band", True): "6.7.2-7a", ("ka_band", True): "6.7.2-7b",
+                ("s_band", False): "6.7.2-8a", ("ka_band", False): "6.7.2-8b"}
 
 
 
@@ -329,6 +339,94 @@ class Test_DUR(unittest.TestCase):
 
     def test_ka_band_ul(self):
         self.run_test(direction="uplink", carrier_frequency=30.0e9)        
+
+class Test_RUR(unittest.TestCase):
+    # The replay of Test_SUR, with the delay scaling parameters r_tau of Tables 6.7.2-7a
+    # to 6.7.2-8b read from the test tables
+
+    def setUp(self):
+        self.elevation_angles = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0]
+        self.batch_size = 100
+        self.num_ut = 100
+        self.bs_height = 600000.0
+
+    def run_test(self, direction, carrier_frequency, band):
+        ut_array = create_ut_ant(carrier_frequency)
+        bs_array = create_bs_ant(carrier_frequency)
+        for idx, elevation_angle in enumerate(self.elevation_angles):
+            rTau_los, rTau_nlos = (
+                float(TABLES[RURAL_TABLES[(band, los)]]["rows"]["r_tau"][idx])
+                for los in (True, False))
+            channel_model = Rural(
+                carrier_frequency=carrier_frequency,
+                ut_array=ut_array,
+                bs_array=bs_array,
+                direction=direction,
+                elevation_angle=elevation_angle,
+                enable_pathloss=True,
+                enable_shadow_fading=True
+            )
+            topology = utils.gen_single_sector_topology(
+                batch_size=self.batch_size, num_ut=self.num_ut, scenario="rur",
+                elevation_angle=elevation_angle, bs_height=self.bs_height
+            )
+            channel_model.set_topology(*topology)
+
+            rays_generator = channel_model._ray_sampler
+            lsp = channel_model._lsp
+
+            # Replay the random draws: the uniform numbers below are the ones that
+            # _cluster_delays drew, so both computations must agree to rounding.
+            generator = rays_generator.torch_rng
+            state = generator.get_state()
+            reference_delays, _ = rays_generator._cluster_delays(lsp.ds, lsp.k_factor)
+            generator.set_state(state)
+            cluster_mask = rays_generator._cluster_mask
+
+            scenario = channel_model._scenario
+            delay_scaling_parameter = torch.where(scenario._los, rTau_los, rTau_nlos)
+            x = uniform(
+                [self.batch_size, scenario.num_bs, scenario.num_ut,
+                 scenario.num_clusters_max],
+                low=1e-6, high=1.0,
+                dtype=scenario.dtype,
+                device=scenario.device,
+                generator=generator
+            )
+            unscaled_delays = (-delay_scaling_parameter[..., None] * lsp.ds[..., None]
+                               * torch.log(x))
+            unscaled_delays = unscaled_delays * (1. - cluster_mask) + cluster_mask
+            unscaled_delays -= torch.amin(unscaled_delays, dim=3, keepdim=True)
+            unscaled_delays = torch.sort(unscaled_delays, dim=3).values
+
+            rician_k_factor_db = 10.0 * torch.log10(lsp.k_factor)
+            scaling_factor = (0.7705 - 0.0433 * rician_k_factor_db +
+                              0.0002 * torch.square(rician_k_factor_db) +
+                              0.000017 * torch.pow(rician_k_factor_db, 3))
+            scaling_factor = torch.unsqueeze(scaling_factor, 3)
+            delays = torch.where(
+                torch.unsqueeze(scenario.los, 3),
+                unscaled_delays / scaling_factor,
+                unscaled_delays
+            )
+
+            # Element-wise comparison; the tolerance covers float32 rounding only.
+            torch.testing.assert_close(
+                delays, reference_delays, rtol=1e-5, atol=1e-12,
+                msg=lambda m: f"{m} at {elevation_angle} degrees")
+
+    def test_s_band_dl(self):
+        self.run_test(direction="downlink", carrier_frequency=2.2e9, band="s_band")
+
+    def test_s_band_ul(self):
+        self.run_test(direction="uplink", carrier_frequency=2.0e9, band="s_band")
+
+    def test_ka_band_dl(self):
+        self.run_test(direction="downlink", carrier_frequency=20.0e9, band="ka_band")
+
+    def test_ka_band_ul(self):
+        self.run_test(direction="uplink", carrier_frequency=30.0e9, band="ka_band")
+
 
 if __name__ == '__main__':
     unittest.main()

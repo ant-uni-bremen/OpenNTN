@@ -18,10 +18,10 @@ import pytest
 import torch
 from sionna.phy import config
 
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import gen_single_sector_topology
 
-SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"))
+SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"), (Rural, "rur"))
 LINKS = (("downlink", 2.2e9), ("uplink", 30.0e9))
 ELEVATION_ANGLE = 30.0
 SATELLITE_HEIGHT = 600e3

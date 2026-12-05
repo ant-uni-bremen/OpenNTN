@@ -13,17 +13,21 @@
 # standard deviation sigma_SF(LoS) or sigma_SF(NLoS).
 # The expected values are transcribed from TR 38.811 V15.4.0, Tables 6.6.2-1 (dense
 # urban), 6.6.2-2 (urban) and 6.6.2-3 (suburban and rural), at the reference elevation
-# angles 10, 20, ..., 90 degrees.
+# angles 10, 20, ..., 90 degrees; those of the rural scenario are read from Table
+# 6.6.2-3 in spec_tables/tr38811_v15.4.0.json.
 # The tolerances are statistical, see statistical_checks.py. The topology has one UT per
 # batch example: the shadow fading of UTs of the same example is spatially correlated
 # (correlation distance of Tables 6.7.2-1a to 6.7.2-8b), so that the samples of
 # different links are independent.
 
+import json
+import os
+
 import torch
 
 from openntn import utils   # The code to test
 import unittest   # The test framework
-from openntn import Antenna, AntennaArray, Urban, DenseUrban, SubUrban
+from openntn import Antenna, AntennaArray, Urban, DenseUrban, SubUrban, Rural
 
 from statistical_checks import assert_mean, assert_std
 
@@ -43,7 +47,7 @@ def create_bs_ant(carrier_frequency):
                         carrier_frequency=carrier_frequency)
 
 
-_MODELS = {"urb": Urban, "dur": DenseUrban, "sur": SubUrban}
+_MODELS = {"urb": Urban, "dur": DenseUrban, "sur": SubUrban, "rur": Rural}
 _CARRIER = {"s_band": 2.2e9, "ka_band": 20e9}
 _ELEVS = (10, 20, 30, 40, 50, 60, 70, 80, 90)
 BATCH_SIZE = 10000
@@ -72,6 +76,16 @@ _EXPECTED = {
                          (2.3, 11.6, 20.0), (2.7, 11.8, 18.7), (3.1, 10.8, 17.8),
                          (3.0, 10.8, 17.2), (3.6, 10.8, 16.9), (0.4, 10.8, 16.8)],
 }
+# Table 6.6.2-3 from the test tables for the rural scenario
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
+                       "tr38811_v15.4.0.json"), encoding="ascii") as _f:
+    _TABLE_6_6_2_3 = json.load(_f)["tables"]["6.6.2-3"]["rows"]
+for _band, _column in (("s_band", "S_band"), ("ka_band", "Ka_band")):
+    _EXPECTED[("rur", _band)] = [
+        (float(los), float(nlos), float(cl)) for los, nlos, cl in zip(
+            _TABLE_6_6_2_3[f"{_column}_LOS_sigma_SF"],
+            _TABLE_6_6_2_3[f"{_column}_NLOS_sigma_SF"],
+            _TABLE_6_6_2_3[f"{_column}_NLOS_CL"])]
 
 
 def run_test(scenario, band, elevation_angle):
@@ -139,6 +153,11 @@ class Test_SUR(unittest.TestCase):
     pass
 
 
+class Test_RUR(unittest.TestCase):
+    pass
+
+
 _populate(Test_DUR, "dur")
 _populate(Test_URB, "urb")
 _populate(Test_SUR, "sur")
+_populate(Test_RUR, "rur")

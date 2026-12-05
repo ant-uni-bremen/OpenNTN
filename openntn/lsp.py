@@ -122,8 +122,8 @@ class LSPGenerator(Object):
     38.811 section 6.6.3 is 0.
 
     Note that a global scenario is set for the entire batches when instantiating
-    this class (DenseUrban, Urban, or SubUrban). However, each UT-BS link can have its
-    specific state (LoS or NLoS; the models accept outdoor UTs only).
+    this class (DenseUrban, Urban, SubUrban, or Rural). However, each UT-BS link can
+    have its specific state (LoS or NLoS; the models accept outdoor UTs only).
 
     The batch size is set by the ``scenario`` given as argument when
     constructing the class.

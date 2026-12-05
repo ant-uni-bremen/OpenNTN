@@ -16,7 +16,7 @@ import unittest
 import pytest
 import torch
 from sionna.phy import Object, config
-from openntn import CDL, TDL, Antenna, AntennaArray, DenseUrban, Urban, SubUrban
+from openntn import CDL, TDL, Antenna, AntennaArray, DenseUrban, Urban, SubUrban, Rural
 from openntn import utils
 
 pytestmark = pytest.mark.gpu
@@ -76,6 +76,9 @@ class GPUDevice(unittest.TestCase):
     def test_sub_urban_gpu(self):
         self._check_scenario(SubUrban, "sur")
 
+    def test_rural_gpu(self):
+        self._check_scenario(Rural, "rur")
+
     def _check_device_argument(self, ModelClass, scenario):
         # Built with device="cuda:0" while config.device is cpu: the topology is made on
         # the CPU, every part of the model is on cuda:0, and the call returns finite
@@ -109,6 +112,9 @@ class GPUDevice(unittest.TestCase):
 
     def test_sub_urban_device_argument(self):
         self._check_device_argument(SubUrban, "sur")
+
+    def test_rural_device_argument(self):
+        self._check_device_argument(Rural, "rur")
 
     def test_buffers_move_with_to(self):
         # Scenario topology tensors and the LSP correlation-sqrt matrices are
@@ -159,6 +165,9 @@ class GPUDevice(unittest.TestCase):
 
     def test_sub_urban_moved_model(self):
         self._check_moved_model(SubUrban, "sur")
+
+    def test_rural_moved_model(self):
+        self._check_moved_model(Rural, "rur")
 
     def _tdl(self, precision, device):
         # NTN-TDL-C with a desired K-factor and the shift of the satellite, 2 x 2

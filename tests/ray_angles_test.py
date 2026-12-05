@@ -11,13 +11,13 @@ import numpy as np
 import pytest
 from sionna.phy import config
 
-from openntn import Antenna, DenseUrban, SubUrban, Urban
+from openntn import Antenna, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import gen_single_sector_topology
 from statistical_checks import assert_mean, assert_proportion
 
 BS_HEIGHT = 600000.0
 ELEVATION_ANGLES = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0]
-SCENARIOS = [(DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur")]
+SCENARIOS = [(DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"), (Rural, "rur")]
 DIRECTIONS = ["downlink", "uplink"]
 # TR 38.901 V16.1.0, Table 7.5-3: ray offset angles alpha_m of rays 1 to 20
 RAY_OFFSETS = np.array([v for a in (0.0447, 0.1413, 0.2492, 0.3715, 0.5129, 0.6797,
@@ -28,7 +28,8 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables"
 # TR 38.811 V15.4.0, parameter tables of the S band for LOS and NLOS links
 S_BAND_TABLES = {(DenseUrban, True): "6.7.2-1a", (DenseUrban, False): "6.7.2-2a",
                  (Urban, True): "6.7.2-3a", (Urban, False): "6.7.2-4a",
-                 (SubUrban, True): "6.7.2-5a", (SubUrban, False): "6.7.2-6a"}
+                 (SubUrban, True): "6.7.2-5a", (SubUrban, False): "6.7.2-6a",
+                 (Rural, True): "6.7.2-7a", (Rural, False): "6.7.2-8a"}
 # The S-band and Ka-band tables (a and b) and a carrier frequency of each band
 BANDS = {"S": ("a", 2.2e9), "Ka": ("b", 20e9)}
 
@@ -297,7 +298,8 @@ def test_rays_coupled_within_sub_clusters(model_class, scenario, direction, los)
     # powers of eq. (7.5-6), the rays with the indices of R_k carry the offsets alpha_m of
     # R_k, for every angle with a non-zero intra-cluster spread; in the other clusters
     # each ray carries one of the 20 offsets, each once. Links whose second and third
-    # cluster powers are equal are left out of the first check (no unique pair).
+    # cluster powers are equal are left out of the first check (no unique pair); with
+    # two clusters, as in the rural tables at most elevation angles, the pair is unique.
     config.precision = "double"
     checked = {"strongest": 0, "other": 0}
     for elevation_angle in (10.0, 30.0, 60.0, 90.0):
@@ -307,7 +309,10 @@ def test_rays_coupled_within_sub_clusters(model_class, scenario, direction, los)
         powers = rays["powers"]
         order = np.argsort(-powers, axis=-1, kind="stable")
         sorted_powers = np.take_along_axis(powers, order, axis=-1)
-        unique = sorted_powers[..., 1] > sorted_powers[..., 2]
+        if powers.shape[-1] > 2:
+            unique = sorted_powers[..., 1] > sorted_powers[..., 2]
+        else:
+            unique = np.ones(powers.shape[:-1], dtype=bool)
         strongest = np.zeros(powers.shape, dtype=bool)
         np.put_along_axis(strongest, order[..., :2], True, axis=-1)
         spreads = _intra_cluster_spreads(model_class, direction, los, elevation_angle)

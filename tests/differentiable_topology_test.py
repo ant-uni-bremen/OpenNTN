@@ -19,7 +19,7 @@ import pytest
 import torch
 from sionna.phy import config
 
-from openntn import Antenna, DenseUrban, SubUrban, Urban
+from openntn import Antenna, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import gen_single_sector_topology
 
 LSPS = ("ds", "asd", "asa", "zsa", "zsd", "k_factor", "sf")
@@ -152,7 +152,7 @@ def test_nan_ut_location():
     assert not_finite == 0, f"{not_finite} distances between the other UTs not finite"
 
 
-@pytest.mark.parametrize("scenario", [DenseUrban, Urban, SubUrban])
+@pytest.mark.parametrize("scenario", [DenseUrban, Urban, SubUrban, Rural])
 def test_large_scale_parameter_gradients(scenario):
     # The large scale parameters depend on the UT locations through their spatial
     # correlation exp(-d/D) (TR 38.901 V16.1.0, eq. (7.4-5) and clause 7.5, step 4).

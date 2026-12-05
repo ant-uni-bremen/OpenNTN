@@ -1,10 +1,10 @@
 # The channel models: scope, conventions and limits
 
-This page states what the channel models `DenseUrban`, `Urban` and `SubUrban` and the
-link-level models `TDL` and `CDL` of OpenNTN implement of 3GPP TR 38.811 V15.4.0 and
-TR 38.901 V16.1.0, which TR 38.811 uses for the fast fading, where they take a side, and
-what they leave out. The [changelog](../CHANGELOG.md) describes the corrections of the
-models and the earlier versions that each correction affects.
+This page states what the channel models `DenseUrban`, `Urban`, `SubUrban` and `Rural`
+and the link-level models `TDL` and `CDL` of OpenNTN implement of 3GPP TR 38.811 V15.4.0
+and TR 38.901 V16.1.0, which TR 38.811 uses for the fast fading, where they take a side,
+and what they leave out. The [changelog](../CHANGELOG.md) describes the corrections of
+the models and the earlier versions that each correction affects.
 
 ## Platforms, heights and elevation angles
 
@@ -35,8 +35,9 @@ models and the earlier versions that each correction affects.
   does.
 - **Carrier frequencies and environments.** Carrier frequencies from 1.9 GHz to 4 GHz
   use the S-band tables of TR 38.811 and from 19 GHz to 40 GHz the Ka-band tables; other
-  frequencies are rejected. The models cover the dense urban, urban and sub-urban
-  environments; the rural and open environments are not implemented.
+  frequencies are rejected. The models cover the dense urban, urban, sub-urban and rural
+  environments of TR 38.811 clause 6.1.2; its open environment, for which the clause
+  assumes an AWGN channel, is not implemented.
 - **User terminals.** User terminals are outdoors; user terminals in buildings or
   vehicles (TR 38.901 clauses 7.4.3.1 and 7.4.3.2) are not modelled, and
   `set_topology` raises `ValueError` for indoor user terminals.
@@ -100,6 +101,14 @@ models and the earlier versions that each correction affects.
   printed, without clipping; they give large means at low elevation (urban 31.83 dB in
   the S band and 40.18 dB in the Ka band at 10°) and standard deviations up to
   18.96 dB.
+- **Rural angular spreads.** The rural LOS tables give wide distributions of the arrival
+  spreads at low elevation angles: at 10°, the logarithm lg ASA has the mean -9.45 and
+  the standard deviation 7.83 in the S band (Table 6.7.2-7a), and -9.74 and 7.52 in the
+  Ka band (Table 6.7.2-7b). Many draws of the ASA and the ZSA reach the limits of
+  TR 38.901 clause 7.5, step 4, 104° and 52° (at 10° and 20°, about 6 % to 17 % of the
+  ASA and 12 % to 21 % of the ZSA), and in single precision about 1 in 10 000 ASA values
+  at 10° lies below the smallest normal number of that precision, about 1.2e-38°. The
+  outputs of `Rural` stay finite.
 - **Spatial consistency and other components.** Only the large scale parameters are
   correlated in space; delays, angles, powers, phases and the LOS state are drawn
   independently per link and per call (drop-based simulation, without the spatial
@@ -111,7 +120,7 @@ models and the earlier versions that each correction affects.
   of clusters of the link state with the most clusters; the clusters that the state of a
   link does not have get zero power and a placeholder delay of 1 s, divided on LOS links
   by the factor C_τ of TR 38.901 clause 7.5, step 5, as the other delays are, as in
-  Sionna's models (up to 12.7 s in the reference outputs of the test suite). Read the
+  Sionna's models (up to 12.8 s in the reference outputs of the test suite). Read the
   delays `tau` together with the path coefficients: paths of zero power carry
   placeholder delays of seconds.
 - **Doppler shift.** Within a call the Doppler phase of each path is linear in time;
@@ -128,9 +137,8 @@ and 95th percentiles of its Tables 6.1.1.2-1 (downlink) and 6.1.1.2-2 (uplink), 
 30 cases of its Table 6.1.1.1-9 (GEO, LEO at 1200 km and at 600 km; the two sets of
 satellite parameters; handheld terminals in the S band and VSATs in the Ka band; the
 frequency reuse factors 1 and 3 and the reuse factor 2 with polarization reuse). The
-rural baseline is reproduced with the sub-urban model, to which TR 38.811 gives the same
-LOS probability, shadow fading and clutter loss (Tables 6.6.1-1 and 6.6.2-3), every UE
-in line of sight. The beam layout, the drop and the attachment of the UEs, the antenna
+rural baseline of its Table 6.1.1.1-5 is simulated with the rural model, every UE in
+line of sight. The beam layout, the drop and the attachment of the UEs, the antenna
 gains and the link budget follow TR 38.821 and are computed outside the models, with the
 satellite pattern of the models (TR 38.811 clause 6.4.1, the aperture radius from the
 equivalent aperture) and the maximum gains of TR 38.821. A model has one elevation
@@ -139,23 +147,21 @@ enters as TR 38.821 states it: no depolarization loss, and the beams of the othe
 polarization do not interfere. The calibration therefore does not exercise the
 polarization model, and, as a large scale calibration, not the fast fading either.
 TR 38.821 cites TR 38.811 V15.2.0; the models follow V15.4.0, which later corrected the
-shadow fading parameters of the rural scenario; the tables that the calibration uses
-are the same in both versions.
+shadow fading parameters of the rural scenario, so that its tables of clause 6.7.2 refer
+to Table 6.6.2-3; the calibration takes the shadow fading of that table, which is the
+same in both versions.
 
-With 200 drops of 10 UEs per beam in each case and direction, 538 of the 540 percentiles
+With 200 drops of 10 UEs per beam in each case and direction, 539 of the 540 percentiles
 lie within 0.3 dB (the coupling loss, the downlink SIR and SINR) or 0.5 dB (the uplink
 SIR and SINR) of the average of the results that the companies contributed to TR 38.821
 (3GPP R1-1913404 and R1-1913405), among them all 144 of the eight cases of the first
-priority, within 0.16 dB. The two others: in one case (LEO at 600 km, set 2, Ka band,
-reuse factor 2 with polarization reuse) the downlink coupling loss at the 5th
-percentile, 0.33 dB below the average and within the range of the companies; in one
-case (GEO, set 2, S band, reuse factor 3) the downlink geometry SIR at the 95th
-percentile, 0.65 dB above the average and 0.05 dB above the highest company. That case
-discards the 24 beams whose 3 dB beam reaches beyond the limb of the Earth, as TR 38.821
-discards a beam with coverage outside the Earth; without that discard the value lies
-0.39 dB below the average, within the range of the companies. In the uplink no UE is
-placed below the elevation angle of 10° that the models accept; with the discarded beams
-no cell of a beam reaches below it.
+priority, within 0.16 dB. The other is the downlink geometry SIR at the 95th percentile
+in one case (GEO, set 2, S band, reuse factor 3), 0.65 dB above the average and 0.05 dB
+above the highest company. That case discards the 24 beams whose 3 dB beam reaches
+beyond the limb of the Earth, as TR 38.821 discards a beam with coverage outside the
+Earth; without that discard the value lies 0.39 dB below the average, within the range
+of the companies. In the uplink no UE is placed below the elevation angle of 10° that
+the models accept; with the discarded beams no cell of a beam reaches below it.
 
 ## The link-level models NTN-TDL and NTN-CDL
 
@@ -249,10 +255,13 @@ no cell of a beam reaches below it.
   elevation angle. The formula gives the largest shift, of an approaching satellite seen
   from a user terminal in its orbital plane: 29.63 kHz at 600 km, 50° and 2 GHz,
   45.40 kHz at 10°. It is 0 for a geostationary satellite and for an aerial platform.
-  `doppler_shift` replaces it: 0 for a link whose terminal pre-compensates the shift, as
-  TS 38.101-5 sets the Doppler shift of the satellite motion to zero for the performance
-  requirements of its Table 8.2.1.2.2.1.1-3 (clause A.4.4), a negative value for a
-  receding satellite, or the shift of a moving aerial platform.
+  `doppler_shift` replaces it: 0 for a link without the shift of the satellite motion,
+  such as an uplink whose terminal pre-compensates its carrier frequency by the
+  estimated Doppler shift (TS 38.101-5, clauses 6.4.1 and 9.4.1) or a downlink of the
+  performance requirements of Table 8.2.1.2.2.1.1-3 of TS 38.101-5, which its clause
+  A.4.4 verifies with the Doppler conditions of the satellite motion in the service
+  link set to zero; a negative value for a receding satellite, or the shift of a
+  moving aerial platform.
 - **Sampling of the shift.** The shift is contained in the path coefficients at every
   sample. A channel in the frequency domain that is sampled once per OFDM symbol, such
   as that of `cir_to_ofdm_channel` or `OFDMChannel`, carries its phase from symbol to
@@ -271,18 +280,19 @@ no cell of a beam reaches below it.
   heights are those of the system-level models. Suitable delay spreads, angular spreads
   and K-factors for a band, an environment and an elevation angle follow from the
   parameters of clause 6.7.2, as clause 6.9.1 states.
-  `openntn.utils.link_level_parameters` returns them for the scenario "dur", "urb" or
-  "sur", the carrier frequency, the elevation angle and the link state, ready for
-  `delay_spread`, `angular_spreads` and `k_factor`: the medians of the delay spread, the
-  ASA and the ZSA and the mean K-factor of Tables 6.7.2-1a to 6.7.2-6b at the reference
-  elevation angle nearest to the elevation angle of the link, an angle midway between
-  two taking the higher one, as in the system-level models. The median is one choice of
-  a suitable value: TR 38.901 clause 7.7.3 gives the medians of its system-level delay
-  spreads as examples, and their 90th percentiles for NLOS links. For a desired
-  K-factor, TR 38.901 clause 7.7.6 refers to the mean and the standard deviation of the
-  K-factor of its system-level parameters in Table 7.5-6 and allows other values, which
-  is how the function takes the mean K-factor of the tables. The NLOS tables give no
-  K-factor, and the function returns `None` for it, the default of `TDL` and `CDL`.
+  `openntn.utils.link_level_parameters` returns them for the scenario "dur", "urb",
+  "sur" or "rur", the carrier frequency, the elevation angle and the link state, ready
+  for `delay_spread`, `angular_spreads` and `k_factor`: the medians of the delay spread,
+  the ASA and the ZSA and the mean K-factor of Tables 6.7.2-1a to 6.7.2-8b at the
+  reference elevation angle nearest to the elevation angle of the link, an angle midway
+  between two taking the higher one, as in the system-level models. The median is one
+  choice of a suitable value: TR 38.901 clause 7.7.3 gives the medians of its
+  system-level delay spreads as examples, and their 90th percentiles for NLOS links. For
+  a desired K-factor, TR 38.901 clause 7.7.6 refers to the mean and the standard
+  deviation of the K-factor of its system-level parameters in Table 7.5-6 and allows
+  other values, which is how the function takes the mean K-factor of the tables. The
+  NLOS tables give no K-factor, and the function returns `None` for it, the default of
+  `TDL` and `CDL`.
 - **Test profiles of TS 38.101-5.** The delay profiles of TS 38.101-5 V19.6.0, Annex
   B.2.1, follow from the model: NTN-TDL-A with the RMS delay spread 100 ns, its delays
   rounded to 5 ns and its powers to 0.1 dB, is NTN-TDLA100; NTN-TDL-C with the RMS delay

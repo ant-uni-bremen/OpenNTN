@@ -15,10 +15,10 @@ import pytest
 import torch
 from sionna.phy import Object, config
 
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import gen_single_sector_topology
 
-SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"))
+SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"), (Rural, "rur"))
 CARRIER_FREQUENCY = 2.0e9
 ELEVATION_ANGLE = 50.0
 

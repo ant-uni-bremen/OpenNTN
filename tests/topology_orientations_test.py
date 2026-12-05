@@ -68,7 +68,7 @@ def test_uts_face_the_bs(elevation_angle):
 
 
 @pytest.mark.parametrize("bs_height", [SATELLITE_HEIGHT, 20e3])
-@pytest.mark.parametrize("scenario", ["dur", "urb", "sur"])
+@pytest.mark.parametrize("scenario", ["dur", "urb", "sur", "rur"])
 def test_single_sector_orientations(scenario, bs_height):
     # The BS at (0, 0, h) faces the nadir. The boresight of each UT points horizontally
     # toward the origin, the foot point of the BS, and upward at the elevation angle; at

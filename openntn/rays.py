@@ -84,8 +84,8 @@ class RaysGenerator(Object):
     (section 7.5).
 
     Note that a global scenario is set for the entire batches when instantiating
-    this class (DenseUrban, Urban, or SubUrban). However, each UT-BS link can have its
-    specific state (LoS or NLoS; the models accept outdoor UTs only).
+    this class (DenseUrban, Urban, SubUrban, or Rural). However, each UT-BS link can
+    have its specific state (LoS or NLoS; the models accept outdoor UTs only).
 
     The batch size is set by the ``scenario`` given as argument when
     constructing the class.
@@ -221,8 +221,8 @@ class RaysGenerator(Object):
 
     def _compute_clusters_mask(self):
         """
-        Given a scenario (DenseUrban, Urban, or SubUrban), the number of clusters is different
-        for different state of UT-BS links (LoS, NLoS, indoor).
+        Given a scenario (DenseUrban, Urban, SubUrban, or Rural), the number of clusters
+        is different for different state of UT-BS links (LoS, NLoS, indoor).
 
         Because we use tensors with predefined dimension size (not ragged), the
         cluster dimension is always set to the maximum number of clusters the

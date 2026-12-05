@@ -13,9 +13,12 @@
 # in both directions (get_param). These tests use a satellite at 600 km, so the expected ASD and ZSD values are -inf and
 # 0 in both directions.
 
+import json
+import os
+
 from openntn import utils   # The code to test
 import unittest   # The test framework
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 import torch
 import math
 
@@ -39,7 +42,7 @@ def create_bs_ant(carrier_frequency):
 
 
 NINF = float('-inf')
-_MODELS = {"urb": Urban, "dur": DenseUrban, "sur": SubUrban}
+_MODELS = {"urb": Urban, "dur": DenseUrban, "sur": SubUrban, "rur": Rural}
 _CARRIER = {("s_band", "downlink"): 2.2e9, ("s_band", "uplink"): 2.0e9,
             ("ka_band", "downlink"): 20.0e9, ("ka_band", "uplink"): 30.0e9}
 _BANDS = ("s_band", "ka_band")
@@ -208,6 +211,38 @@ _EXPECTED = {
     ('urb', 's_band', 90, 'uplink'): [-8.34, NINF, -0.54, 0.368, NINF, -0.07, 0.09, 0.0, 1.66, 0.314, 0.0, 1.43, -8.17, NINF, 0.49, NINF, 1.5, 0.67, 0.0, 1.16, 0.0, 0.56],
 }
 
+# The rural scenario: the expected values are read from Tables 6.7.2-7a to 6.7.2-8b of
+# the test tables, not typed, in the order of _ACTUAL_ORDER: -inf and 0 for the mean and
+# the standard deviation of ASD and ZSD (NOTE 8), the mean and the standard deviation of
+# the K-factor in dB divided by 10, as the scenario takes them.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
+                       "tr38811_v15.4.0.json"), encoding="ascii") as _f:
+    TABLES = json.load(_f)["tables"]
+# The parameter tables of the rural scenario per band and link state (True for LOS)
+RURAL_TABLES = {("s_band", True): "6.7.2-7a", ("ka_band", True): "6.7.2-7b",
+                ("s_band", False): "6.7.2-8a", ("ka_band", False): "6.7.2-8b"}
+
+
+def _rural_expected(band, elevation):
+    values = []
+    for _, _, label in _ACTUAL_ORDER:
+        kind, lsp, state = label.split("_")
+        if lsp in ("ASD", "ZSD"):
+            values.append(NINF if kind == "mu" else 0.0)
+            continue
+        rows = TABLES[RURAL_TABLES[(band, state == "los")]]["rows"]
+        value = float(rows[f"{kind}_K" if lsp == "K" else f"{kind}_lg{lsp}"][
+            _ELEVS.index(elevation)])
+        values.append(value / 10.0 if lsp == "K" else value)
+    return values
+
+
+for _band in _BANDS:
+    for _elevation in _ELEVS:
+        for _, _direction in _DIRS:
+            _EXPECTED[("rur", _band, _elevation, _direction)] = _rural_expected(
+                _band, _elevation)
+
 # The log-means and log-stds are deterministic table values, not estimates, so the
 # tolerance only covers their float32 representation and the averaging over links
 # (relative 1e-5; absolute 1e-6 for entries that are zero).
@@ -271,9 +306,14 @@ class Test_SUR(unittest.TestCase):
     pass
 
 
+class Test_RUR(unittest.TestCase):
+    pass
+
+
 _populate(Test_URB, "urb")
 _populate(Test_DUR, "dur")
 _populate(Test_SUR, "sur")
+_populate(Test_RUR, "rur")
 
 
 if __name__ == "__main__":

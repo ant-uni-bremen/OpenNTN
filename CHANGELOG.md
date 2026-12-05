@@ -2,6 +2,45 @@
 
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## [2.2.0] - 2026-12-05
+
+Third release of OpenNTN for Sionna 2.x: it adds the system-level model of the rural
+scenario of TR 38.811 V15.4.0, clause 6.7.2, `Rural` with `RuralScenario`, for LOS and
+NLOS links in the S band and in the Ka band, its code `"rur"` in `openntn.utils`, its
+reference outputs in the tests, and the rural scenario in the notebooks `BER_sims.ipynb`
+and `link_level_models.ipynb`. The models of the dense urban, urban and suburban
+scenarios and the link-level models give the results of 2.1.0.
+
+### Added
+
+- `Rural` and `RuralScenario`, the system-level model of the rural scenario of
+  TR 38.811 V15.4.0, clause 6.7.2: the parameters of Tables 6.7.2-7a and 6.7.2-7b for
+  LOS links and of Tables 6.7.2-8a and 6.7.2-8b for NLOS links, in the S band and in
+  the Ka band, the LOS probability of the column "Suburban and Rural scenarios" of
+  Table 6.6.1-1, and the standard deviation of the shadow fading and the clutter loss
+  of Table 6.6.2-3, which the rural scenario shares with the suburban one. The tables
+  give the cluster delay spread c_DS as N/A; the model uses 3.91 ns, the value of
+  TR 38.901 V16.1.0, clause 7.5, step 11, for an unspecified cluster delay spread. Its
+  arguments, its topology and its outputs are those of `SubUrban`. Its code in
+  `openntn.utils` is `"rur"`: `set_3gpp_scenario_parameters` and
+  `gen_single_sector_topology` take it with the defaults of `"sur"` (an inter-site
+  distance of 5000 m, a satellite at 600 km, an elevation angle of 80 degrees, user
+  terminals at 1.5 m, outdoors and at rest), and `link_level_parameters` returns for it
+  the values of Tables 6.7.2-7a to 6.7.2-8b, with the K-factor `None` for an NLOS link,
+  as the rural NLOS tables give none either.
+
+### Changed
+
+- The documentation of the argument `doppler_shift` of `TDL` and `CDL`, in their
+  docstrings, in `docs/model.md` and in `example/link_level_models.ipynb`: in 2.1.0 it
+  described 0 as a link whose terminal pre-compensates the shift, which holds for the
+  uplink only, whose terminal pre-compensates its carrier frequency by the estimated
+  Doppler shift (TS 38.101-5, clauses 6.4.1 and 9.4.1). It now describes 0 as a link
+  without the shift of the satellite motion, such as that uplink or a downlink of the
+  performance requirements of Table 8.2.1.2.2.1.1-3 of TS 38.101-5, which its clause
+  A.4.4 verifies with the Doppler conditions of the satellite motion in the service link
+  set to zero. The models and their results are unchanged.
+
 ## [2.1.0] - 2026-11-03
 
 Second release of OpenNTN for Sionna 2.x: it adds the link-level models of

@@ -56,20 +56,21 @@ import pytest
 import torch
 from sionna.phy import config
 
-from openntn import CDL, TDL, Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import CDL, TDL, Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 from openntn.antenna import AntennaElement
 from openntn.utils import exp_corr_mat, gen_single_sector_topology
 
 EPS = 2.0 ** -52
 K = 64
 
-# The configurations of the measurement: the three scenarios; both links in the S band
-# (2.2 GHz downlink, 2.0 GHz uplink) and in the Ka band (20 GHz downlink, 30 GHz uplink);
-# the elevation angles 10, 30, 60 and 90 degrees; a satellite at 600 km; 4 batch examples
-# of 4 UTs, the second UT of the first batch example at the location of the first; the
-# LOS state forced to LOS and to NLOS in turn: 96 model configurations. Then the four
+# The configurations: the four scenarios; both links in the S band (2.2 GHz downlink,
+# 2.0 GHz uplink) and in the Ka band (20 GHz downlink, 30 GHz uplink); the elevation
+# angles 10, 30, 60 and 90 degrees; a satellite at 600 km; 4 batch examples of 4 UTs,
+# the second UT of the first batch example at the location of the first; the LOS state
+# forced to LOS and to NLOS in turn: 128 model configurations, of which the measurement
+# above covered the 96 of the dense urban, urban and suburban scenarios. Then the four
 # element patterns at three slant angles, on a grid of 37 zenith and 73 azimuth angles.
-SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"))
+SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"), (Rural, "rur"))
 CARRIER_FREQUENCY = {("S", "downlink"): 2.2e9, ("S", "uplink"): 2.0e9,
                      ("Ka", "downlink"): 20.0e9, ("Ka", "uplink"): 30.0e9}
 ELEVATION_ANGLES = (10.0, 30.0, 60.0, 90.0)
@@ -225,7 +226,7 @@ def test_cpu_against_itself():
     # The same model built twice on the CPU, and each element twice: no entry beyond the
     # bound
     comparisons = list(_comparisons("cpu"))
-    assert len(comparisons) == 96 + 12
+    assert len(comparisons) == 128 + 12
     found = _beyond_the_bound(comparisons)
     assert not found, "\n".join(found)
 
@@ -258,7 +259,7 @@ def test_cpu_against_gpu():
     # The same model built on the CPU and on cuda:0, and each element on both: every
     # entry within the bound
     comparisons = list(_comparisons("cuda:0"))
-    assert len(comparisons) == 96 + 12
+    assert len(comparisons) == 128 + 12
     found = _beyond_the_bound(comparisons)
     assert not found, "\n".join(found)
 

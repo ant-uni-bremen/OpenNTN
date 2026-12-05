@@ -25,9 +25,9 @@ from openntn.utils import gen_single_sector_topology
 EXPORTS = [
     "Antenna", "AntennaArray", "AntennaElement", "AntennaPanel", "CDL",
     "ChannelCoefficientsGenerator", "DenseUrban", "DenseUrbanScenario", "LSP",
-    "LSPGenerator", "PanelArray", "Rays", "RaysGenerator", "SubUrban", "SubUrbanScenario",
-    "SystemLevelChannel", "SystemLevelScenario", "TDL", "Topology", "Urban",
-    "UrbanScenario",
+    "LSPGenerator", "PanelArray", "Rays", "RaysGenerator", "Rural", "RuralScenario",
+    "SubUrban", "SubUrbanScenario", "SystemLevelChannel", "SystemLevelScenario", "TDL",
+    "Topology", "Urban", "UrbanScenario",
 ]
 UTILS = [
     "cir_to_ofdm_channel", "cir_to_time_channel", "compute_satellite_speed", "deg_2_rad",
@@ -47,8 +47,8 @@ REMOVED_PROPERTIES = ["additional_pathloss", "lwc", "rain_rate", "relative_humid
 REMOVED_PANEL_PROPERTIES = ["porlarization"]
 REMOVED_PARAMETERS = ["lwc", "rain_rate", "relative_humidity", "diameter_earth_antenna",
                       "antenna_efficiency"]
-MODELS = ["DenseUrban", "Urban", "SubUrban"]
-SCENARIOS = ["DenseUrbanScenario", "UrbanScenario", "SubUrbanScenario"]
+MODELS = ["DenseUrban", "Urban", "SubUrban", "Rural"]
+SCENARIOS = ["DenseUrbanScenario", "UrbanScenario", "SubUrbanScenario", "RuralScenario"]
 REMOVED_MODEL_ARGUMENTS = ["average_street_width", "average_building_height"]
 REMOVED_SCENARIO_PROPERTIES = ["average_street_width", "average_building_height"]
 
