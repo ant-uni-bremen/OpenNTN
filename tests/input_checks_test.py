@@ -102,7 +102,7 @@ CHECKS = {
                                         f"`{name}` is None and was not previously set")
        for name in TOPOLOGY},
     "scenario": (lambda: set_3gpp_scenario_parameters("rural"),
-                 "`scenario` must be one of 'urb', 'dur', 'sur'"),
+                 "`scenario` must be one of 'urb', 'dur', 'sur', 'rur'"),
     "drop_area": (lambda: _uts_topology("disk"),
                   "Drop area must be either 'sector' or 'cell'"),
 }

@@ -13,11 +13,14 @@
 # state but which has no effect once these spreads are zero. These tests use a satellite at 600 km, so the expected
 # cross-correlations of ASD and ZSD are 0.0 in both directions.
 
+import json
+import os
+
 from openntn import utils   # The code to test
 import unittest   # The test framework
 
 import pytest
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 import torch
 import math
 
@@ -39,7 +42,7 @@ def create_bs_ant(carrier_frequency):
 
 
 NINF = float('-inf')
-_MODELS = {"urb": Urban, "dur": DenseUrban, "sur": SubUrban}
+_MODELS = {"urb": Urban, "dur": DenseUrban, "sur": SubUrban, "rur": Rural}
 _CARRIER = {("s_band", "downlink"): 2.2e9, ("s_band", "uplink"): 2.0e9,
             ("ka_band", "downlink"): 20.0e9, ("ka_band", "uplink"): 30.0e9}
 _BANDS = ("s_band", "ka_band")
@@ -284,6 +287,38 @@ _EXPECTED = {
     ('urb', 's_band', 90, 'uplink'): {'ASDvsDS_los': 0.0, 'ASAvsDS_los': 0.8, 'ASAvsSF_los': -0.5, 'ASDvsSF_los': 0.0, 'DSvsSF_los': -0.4, 'ASDvsASA_los': 0.0, 'ASDvsK_los': 0.0, 'ASAvsK_los': -0.2, 'DSvsK_los': -0.4, 'SFvsK_los': 0.0, 'ZSDvsSF_los': 0.0, 'ZSAvsSF_los': -0.8, 'ZSDvsK_los': 0.0, 'ZSAvsK_los': 0.0, 'ZSDvsDS_los': 0.0, 'ZSAvsDS_los': 0.0, 'ZSDvsASD_los': 0.0, 'ZSAvsASD_los': 0.0, 'ZSDvsASA_los': 0.0, 'ZSAvsASA_los': 0.4, 'ZSDvsZSA_los': 0.0, 'ASDvsDS_nlos': 0.0, 'ASAvsDS_nlos': 0.24, 'ASAvsSF_nlos': -0.0, 'ASDvsSF_nlos': 0.0, 'DSvsSF_nlos': -0.2, 'ASDvsASA_nlos': 0.0, 'ASDvsK_nlos': 0.0, 'ASAvsK_nlos': 0.0, 'DSvsK_nlos': 0.0, 'SFvsK_nlos': 0.0, 'ZSDvsSF_nlos': 0.0, 'ZSAvsSF_nlos': -0.36, 'ZSDvsK_nlos': 0.0, 'ZSAvsK_nlos': 0.0, 'ZSDvsDS_nlos': 0.0, 'ZSAvsDS_nlos': -0.19, 'ZSDvsASD_nlos': 0.0, 'ZSAvsASD_nlos': 0.0, 'ZSDvsASA_nlos': 0.0, 'ZSAvsASA_nlos': -0.46, 'ZSDvsZSA_nlos': 0.0},
 }
 
+# The rural scenario: the expected values are read from Tables 6.7.2-7a to 6.7.2-8b of
+# the test tables, not typed: 0.0 for the cross-correlations of ASD and ZSD (NOTE 8) and
+# for those the tables give as N/A, the table value for the others.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
+                       "tr38811_v15.4.0.json"), encoding="ascii") as _f:
+    TABLES = json.load(_f)["tables"]
+# The parameter tables of the rural scenario per band and link state (True for LOS)
+RURAL_TABLES = {("s_band", True): "6.7.2-7a", ("ka_band", True): "6.7.2-7b",
+                ("s_band", False): "6.7.2-8a", ("ka_band", False): "6.7.2-8b"}
+
+
+def _rural_expected(band, elevation):
+    cell = {}
+    for _, _, _, name in _STRUCTURE:
+        if name == "DIAG":
+            continue
+        pair, state = name.split("_")
+        first, second = pair.split("vs")
+        value = TABLES[RURAL_TABLES[(band, state == "los")]]["rows"][
+            f"corr_{first}_vs_{second}"][_ELEVS.index(elevation)]
+        satellite = "ASD" in (first, second) or "ZSD" in (first, second)
+        cell[name] = 0.0 if satellite or value == "N/A" else float(value)
+    return cell
+
+
+for _band in _BANDS:
+    for _elevation in _ELEVS:
+        for _, _direction in _DIRS:
+            _EXPECTED[("rur", _band, _elevation, _direction)] = _rural_expected(
+                _band, _elevation)
+
+
 def square_matrix(mat):
     return torch.matmul(mat, mat.adjoint())
 
@@ -330,9 +365,14 @@ class Test_SUR(unittest.TestCase):
     pass
 
 
+class Test_RUR(unittest.TestCase):
+    pass
+
+
 _populate(Test_URB, "urb")
 _populate(Test_DUR, "dur")
 _populate(Test_SUR, "sur")
+_populate(Test_RUR, "rur")
 
 
 if __name__ == "__main__":

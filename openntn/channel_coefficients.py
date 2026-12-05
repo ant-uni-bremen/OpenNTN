@@ -195,7 +195,7 @@ class ChannelCoefficientsGenerator(Object):
     subclustering : bool
         Use subclustering if set to `True` (see step 11 for section 7.5 in
         TR 38.901). CDL does not use subclustering. System level models (dur, urb,
-        and sur) do.
+        sur, and rur) do.
 
     precision : `None` (default) | "single" | "double"
         Precision used for internal calculations and outputs.

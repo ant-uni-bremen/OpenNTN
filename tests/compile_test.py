@@ -38,7 +38,7 @@ import torch
 import torch._dynamo
 from sionna.phy import config
 
-from openntn import CDL, TDL, Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import CDL, TDL, Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import exp_corr_mat, gen_single_sector_topology
 
 # S band in the downlink and Ka band in the uplink, 50 degrees, a satellite at 600 km,
@@ -50,7 +50,7 @@ BATCH_SIZE = 4
 NUM_UT = 3
 NUM_TIME_SAMPLES = 14
 SAMPLING_FREQUENCY = 30e3
-SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"))
+SCENARIOS = ((DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"), (Rural, "rur"))
 SEED = 5
 
 
@@ -215,9 +215,9 @@ def test_cdl_call_without_graph_breaks(model, direction, precision, options):
     _assert_compiles(call)
 
 
-@pytest.mark.parametrize("scenario", [DenseUrban, Urban, SubUrban])
+@pytest.mark.parametrize("scenario", [DenseUrban, Urban, SubUrban, Rural])
 def test_rays_per_cluster(scenario):
-    # TR 38.811 V15.4.0, Tables 6.7.2-1a to 6.7.2-6b: 20 rays per cluster in every
+    # TR 38.811 V15.4.0, Tables 6.7.2-1a to 6.7.2-8b: 20 rays per cluster in every
     # scenario, band, link state and elevation angle
     rays = _model(scenario, "downlink", 2.0e9, "single")._scenario.rays_per_cluster
     assert type(rays) is int and rays == 20, repr(rays)

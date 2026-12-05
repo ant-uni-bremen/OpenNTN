@@ -3,7 +3,7 @@
 #
 # This file compares every parameter of the scenario parameter files in openntn/models
 # with the tables of 3GPP TR 38.811 V15.4.0:
-#   - Tables 6.7.2-1a to 6.7.2-6b: large scale parameters, cross-correlations, delay
+#   - Tables 6.7.2-1a to 6.7.2-8b: large scale parameters, cross-correlations, delay
 #     scaling, XPR, number of clusters and rays, cluster spreads, per cluster
 #     shadowing and correlation distances;
 #   - Tables 6.6.2-1 to 6.6.2-3: shadow fading standard deviation and clutter loss;
@@ -15,11 +15,16 @@
 # link state and elevation angle.
 # The table values are stored as printed in the document in
 # spec_tables/tr38811_v15.4.0.json. Values the tables give as N/A, or rows they do not
-# have, are not specified; for those only the presence of the parameter is checked.
-# This concerns only the K-factor rows of the NLOS files (mean, standard deviation and
-# cross-correlations, which the files set to 0, and the correlation distance, 1 m).
+# have, are not specified; for those the comparison with the tables checks only the
+# presence of the parameter. This concerns the K-factor rows of the NLOS files (mean,
+# standard deviation and cross-correlations, which the files set to 0, and the
+# correlation distance, 1 m) and the cluster delay spread c_DS of the rural files. Tests
+# of their own check the values of the rural files in these cells: 0 and 1 m in the
+# K-factor rows of the NLOS files, and c_DS 3.91 ns, the value of TR 38.901 V16.1.0,
+# clause 7.5, step 11, for a c_DS given as N/A. Every value of the rural files but the
+# number of clusters is a float, which the models keep as a tensor.
 #
-# All 24 files hold the tables as printed, in both directions. NOTE 8 of Tables 6.7.2-1a
+# All 32 files hold the tables as printed, in both directions. NOTE 8 of Tables 6.7.2-1a
 # to 6.7.2-8b ("For satellite (e.g. GEO/LEO), the departure angle spreads are zeros, i.e.
 # mu_lgASD and mu_lgZSD are -inf, and corresponding standard deviations are zeros") is
 # applied by the scenario for satellites (get_param), not in the files; aerial platforms
@@ -49,7 +54,7 @@ import pytest
 import torch
 
 import openntn
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 from openntn import utils
 
 MODELS_DIR = os.path.join(os.path.dirname(openntn.__file__), "models")
@@ -59,7 +64,8 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables"
 TABLES = SPEC["tables"]
 ELEVATIONS = SPEC["elevation_angles_deg"]
 
-FILE_PATTERN = re.compile(r"^(Dense_Urban|Urban|Sub_Urban)_(LOS|NLOS)_(S|Ka)_band_(UL|DL)\.json$")
+FILE_PATTERN = re.compile(
+    r"^(Dense_Urban|Urban|Sub_Urban|Rural)_(LOS|NLOS)_(S|Ka)_band_(UL|DL)\.json$")
 # Scenario -> (column of Table 6.6.1-1, parameter table per (state, band))
 SCENARIOS = {
     "Dense_Urban": ("dense_urban", {("LOS", "S"): "6.7.2-1a", ("LOS", "Ka"): "6.7.2-1b",
@@ -68,6 +74,8 @@ SCENARIOS = {
                         ("NLOS", "S"): "6.7.2-4a", ("NLOS", "Ka"): "6.7.2-4b"}),
     "Sub_Urban": ("suburban_rural", {("LOS", "S"): "6.7.2-5a", ("LOS", "Ka"): "6.7.2-5b",
                                      ("NLOS", "S"): "6.7.2-6a", ("NLOS", "Ka"): "6.7.2-6b"}),
+    "Rural": ("suburban_rural", {("LOS", "S"): "6.7.2-7a", ("LOS", "Ka"): "6.7.2-7b",
+                                 ("NLOS", "S"): "6.7.2-8a", ("NLOS", "Ka"): "6.7.2-8b"}),
 }
 # The NTN-CDL and NTN-TDL files and their tables
 NTN_FILES = {"CDL-A.json": "6.9.1-1", "CDL-B.json": "6.9.1-2", "CDL-C.json": "6.9.1-3",
@@ -200,7 +208,7 @@ def _check(name, parameter, elevations):
 def test_model_files_accounted_for():
     files = _model_files()
     scenario_files = _scenario_files()
-    assert len(scenario_files) == 3 * 2 * 2 * 2
+    assert len(scenario_files) == 4 * 2 * 2 * 2
     unknown = sorted(set(files) - set(scenario_files) - set(NTN_FILES))
     assert not unknown, f"model files that this test does not know: {unknown}"
 
@@ -272,14 +280,49 @@ def test_parameter(name, parameter):
     _check(name, parameter, ELEVATIONS)
 
 
+RURAL_FILES = [n for n in _scenario_files() if _parts(n)[0] == "Rural"]
+# TR 38.901 V16.1.0, clause 7.5, step 11: "When intra-cluster delay spread is
+# unspecified (i.e., N/A) the value 3.91 ns is used"
+UNSPECIFIED_C_DS = 3.91
+# The rows of mu_K, sigma_K, the six cross-correlations with K and the correlation
+# distance of K, which the rural NLOS tables give as N/A
+K_FACTOR_ROWS = [p for p in TABLE_ROWS if p.endswith("K")]
+
+
+@pytest.mark.parametrize("name", RURAL_FILES)
+def test_rural_cluster_delay_spread(name):
+    assert expected_values(name, "cDS") == [NOT_SPECIFIED] * len(ELEVATIONS)
+    assert actual_values(name, "cDS") == [UNSPECIFIED_C_DS] * len(ELEVATIONS)
+
+
+@pytest.mark.parametrize("name", [n for n in RURAL_FILES if _parts(n)[1] == "NLOS"])
+def test_rural_nlos_k_factor_rows(name):
+    # The convention of the NLOS files: 0 for the mean, the standard deviation and the
+    # cross-correlations, 1 m for the correlation distance
+    assert len(K_FACTOR_ROWS) == 9
+    for parameter in K_FACTOR_ROWS:
+        assert expected_values(name, parameter) == [NOT_SPECIFIED] * len(ELEVATIONS)
+        value = 1.0 if parameter == "corrDistK" else 0.0
+        assert actual_values(name, parameter) == [value] * len(ELEVATIONS), parameter
+
+
+@pytest.mark.parametrize("name", RURAL_FILES)
+def test_rural_value_types(name):
+    # The scenario registers a float as a tensor and keeps an integer as a Python number
+    def expected_type(key):
+        return int if key.startswith("numClusters_") else float
+    wrong = sorted(k for k, v in _load(name).items() if type(v) is not expected_type(k))
+    assert not wrong, f"{name}: {wrong}"
+
+
 MODEL_CLASSES = {"Dense_Urban": (DenseUrban, "dur"), "Urban": (Urban, "urb"),
-                 "Sub_Urban": (SubUrban, "sur")}
+                 "Sub_Urban": (SubUrban, "sur"), "Rural": (Rural, "rur")}
 CARRIER_FREQUENCIES = {("S", "DL"): 2.2e9, ("S", "UL"): 2.0e9, ("Ka", "DL"): 20.0e9,
                        ("Ka", "UL"): 30.0e9}
 
 
 @pytest.mark.parametrize("scenario,band,direction,elevation", [
-    (s, b, d, e) for s in SCENARIOS for b in ("S", "Ka") for d in ("UL", "DL")
+    (s, b, d, e) for s in MODEL_CLASSES for b in ("S", "Ka") for d in ("UL", "DL")
     for e in ELEVATIONS])
 def test_scaling_factors(scenario, band, direction, elevation):
     model_class, scenario_key = MODEL_CLASSES[scenario]
@@ -307,7 +350,8 @@ def test_scaling_factors(scenario, band, direction, elevation):
 
 @pytest.mark.parametrize("model_class,scenario", [(DenseUrban, "Dense_Urban"),
                                                   (Urban, "Urban"),
-                                                  (SubUrban, "Sub_Urban")])
+                                                  (SubUrban, "Sub_Urban"),
+                                                  (Rural, "Rural")])
 def test_rays_per_cluster(model_class, scenario):
     # Number of rays per cluster M of Tables 6.7.2-xx; it is not part of the
     # parameter files.

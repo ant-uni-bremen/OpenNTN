@@ -196,10 +196,13 @@ class TDL(ChannelModel):
       tables. It is the largest shift, of an approaching satellite seen from a UT in its
       orbital plane, and it is 0 for a geostationary satellite, which is fixed relative
       to the Earth (clause 5.3.2.3), and for an aerial platform. ``doppler_shift``
-      replaces it: 0 for a link whose terminal pre-compensates the shift, as
-      3GPP TS 38.101-5 sets the Doppler shift of the satellite motion to zero for the
-      performance requirements of its Table 8.2.1.2.2.1.1-3 (clause A.4.4), a negative
-      value for a receding satellite, or the shift of a moving aerial platform.
+      replaces it: 0 for a link without the shift of the satellite motion, such as an
+      uplink whose terminal pre-compensates its carrier frequency by the estimated
+      Doppler shift (3GPP TS 38.101-5, clauses 6.4.1 and 9.4.1) or a downlink of the
+      performance requirements of Table 8.2.1.2.2.1.1-3 of TS 38.101-5, which its
+      clause A.4.4 verifies with the Doppler conditions of the satellite motion in the
+      service link set to zero; a negative value for a receding satellite, or the shift
+      of a moving aerial platform.
     - Several antennas, ``num_rx_ant`` and ``num_tx_ant``, get the same power delay
       profile, with the spatial correlation of clause 7.7.5.2 given by the correlation
       matrices. The NTN-CDL models of clause 6.9.1 have zero angular spreads of

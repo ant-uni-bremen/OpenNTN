@@ -633,7 +633,7 @@ def test_no_shift_without_orbital_motion(height):
 @pytest.mark.parametrize("doppler_shift", [-500.0, 0.0, 1234.5, 70e3])
 def test_given_doppler_shift(doppler_shift):
     # A given shift is used as it is, also for an aerial platform: a receding satellite,
-    # a terminal that pre-compensates the shift, the motion of an aerial platform
+    # a link without the shift of the satellite motion, the motion of an aerial platform
     for height in (600e3, 20e3):
         cdl = _cdl("A", satellite_height=height, doppler_shift=doppler_shift)
         assert cdl.doppler_shift == doppler_shift

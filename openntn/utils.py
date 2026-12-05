@@ -653,7 +653,7 @@ def set_3gpp_scenario_parameters(   scenario,
                                     device=None):
     r"""
     Set valid parameters for a specified 3GPP system level ``scenario``
-    (DenseUrban, Urban, or SubUrban).
+    (DenseUrban, Urban, SubUrban, or Rural).
 
     If a parameter is given, then it is returned. If it is set to `None`,
     then a parameter valid according to the chosen scenario is returned
@@ -661,7 +661,7 @@ def set_3gpp_scenario_parameters(   scenario,
     Input
     --------
     scenario : str
-        System level model scenario. Must be one of "sur", "urb", or "dur".
+        System level model scenario. Must be one of "sur", "urb", "dur", or "rur".
 
     isd : None or torch.float
         Inter-site distance [m]
@@ -724,8 +724,8 @@ def set_3gpp_scenario_parameters(   scenario,
         Maximim UT velocity [m/s]
     """
 
-    if not (scenario in ('urb', 'dur', 'sur')):
-        raise ValueError("`scenario` must be one of 'urb', 'dur', 'sur'")
+    if not (scenario in ('urb', 'dur', 'sur', 'rur')):
+        raise ValueError("`scenario` must be one of 'urb', 'dur', 'sur', 'rur'")
 
     if precision is None:
         rdtype = config.dtype
@@ -765,6 +765,18 @@ def set_3gpp_scenario_parameters(   scenario,
                                 'max_ut_velocity' : _const(0.0),
                             },
                             'sur' : {
+                                'isd' : _const(5000.),
+                                'elevation_angle' : _const(80.),
+                                'bs_height' : _const(600000.0),
+                                'min_ut_height' : _const(1.5),
+                                'max_ut_height' : _const(1.5),
+                                'indoor_probability' : _const(0.0),#Zero: the models accept outdoor UTs only
+                                'min_ut_velocity' : _const(0.0),
+                                'max_ut_velocity' : _const(0.0)
+                            },
+                            # Those of 'sur': TR 38.811 gives no ISD, and 5000 m is an
+                            # ISD of the RMa scenario of TR 38.901, Table 7.2-3
+                            'rur' : {
                                 'isd' : _const(5000.),
                                 'elevation_angle' : _const(80.),
                                 'bs_height' : _const(600000.0),
@@ -1076,7 +1088,7 @@ def gen_single_sector_topology( batch_size,
     The returned batch of topologies can be used as-is with the
     :meth:`set_topology` method of the system level models, i.e.
     :class:`~openntn.DenseUrban`, :class:`~openntn.Urban`,
-    and :class:`~openntn.SubUrban`.
+    :class:`~openntn.SubUrban`, and :class:`~openntn.Rural`.
 
     Example
     --------
@@ -1124,7 +1136,7 @@ def gen_single_sector_topology( batch_size,
         Number of UTs to sample per batch example
 
     scenario : str
-        System leven model scenario. Must be one of "dur", "urb", or "sur".
+        System leven model scenario. Must be one of "dur", "urb", "sur", or "rur".
 
     isd : None or torch.float
         Inter-site distance [m]
@@ -1829,7 +1841,7 @@ def link_level_parameters(scenario: str, carrier_frequency: float,
     the delay spread, the ASA, the ZSA and, for a LOS link, the Rician K-factor for the
     band, the environment and the elevation angle of a link-level simulation from the
     channel model parameters of clause 6.7.2. This function returns them from
-    Tables 6.7.2-1a to 6.7.2-6b, as the parameter files of the system-level models hold
+    Tables 6.7.2-1a to 6.7.2-8b, as the parameter files of the system-level models hold
     them, for the arguments ``delay_spread``, ``angular_spreads`` and ``k_factor`` of
     :class:`~openntn.TDL` and :class:`~openntn.CDL`: the medians
     :math:`10^{\mu_\text{lgDS}}` of the delay spread [s], :math:`10^{\mu_\text{lgASA}}`
@@ -1853,12 +1865,13 @@ def link_level_parameters(scenario: str, carrier_frequency: float,
     for NLOS links. For a desired K-factor, TR 38.901 V16.1.0 :cite:p:`TR38901`,
     clause 7.7.6, refers to the mean and the standard deviation of the K-factor of its
     system-level parameters in Table 7.5-6 and allows other values, which is how the
-    function takes the mean K-factor of Tables 6.7.2-1a to 6.7.2-6b of TR 38.811.
+    function takes the mean K-factor of Tables 6.7.2-1a to 6.7.2-8b of TR 38.811.
 
     A wrong value raises `ValueError` and a wrong type `TypeError`.
 
-    :param scenario: The scenario, ``"dur"`` (dense urban), ``"urb"`` (urban) or
-        ``"sur"`` (suburban), as in :func:`~openntn.utils.gen_single_sector_topology`
+    :param scenario: The scenario, ``"dur"`` (dense urban), ``"urb"`` (urban),
+        ``"sur"`` (suburban) or ``"rur"`` (rural), as in
+        :func:`~openntn.utils.gen_single_sector_topology`
     :param carrier_frequency: Carrier frequency [Hz], from 1.9 GHz to 4 GHz (S band) or
         from 19 GHz to 40 GHz (Ka band)
     :param elevation_angle: Elevation angle of the link [deg], from 10 to 90
@@ -1896,12 +1909,12 @@ def link_level_parameters(scenario: str, carrier_frequency: float,
         # torch.Size([16, 1, 2, 1, 8, 2, 14]) torch.Size([16, 1, 1, 2])
     """
     if not isinstance(scenario, str):
-        raise TypeError(f"scenario must be one of 'dur', 'urb' and 'sur', not "
+        raise TypeError(f"scenario must be one of 'dur', 'urb', 'sur' and 'rur', not "
                         f"{scenario!r}")
     # The scenarios in the names of their parameter files
-    names = {"dur": "Dense_Urban", "urb": "Urban", "sur": "Sub_Urban"}
+    names = {"dur": "Dense_Urban", "urb": "Urban", "sur": "Sub_Urban", "rur": "Rural"}
     if scenario not in names:
-        raise ValueError(f"scenario must be one of 'dur', 'urb' and 'sur', not "
+        raise ValueError(f"scenario must be one of 'dur', 'urb', 'sur' and 'rur', not "
                          f"{scenario!r}")
     if (isinstance(carrier_frequency, bool)
             or not isinstance(carrier_frequency, numbers.Real)):

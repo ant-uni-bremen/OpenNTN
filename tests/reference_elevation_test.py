@@ -22,11 +22,11 @@ import torch
 from sionna.phy import config
 
 import openntn
-from openntn import Antenna, DenseUrban, SubUrban, Urban, models
+from openntn import Antenna, DenseUrban, Rural, SubUrban, Urban, models
 from openntn.utils import gen_single_sector_topology
 
 SCENARIOS = {"Dense_Urban": (DenseUrban, "dur"), "Urban": (Urban, "urb"),
-             "Sub_Urban": (SubUrban, "sur")}
+             "Sub_Urban": (SubUrban, "sur"), "Rural": (Rural, "rur")}
 BANDS = {"S": 2.2e9, "Ka": 20e9}
 # (elevation angle, reference angle): the ties 25, 45, 65 and 85 degrees, which go up;
 # the ties 15, 35, 55 and 75 degrees, which Python's round (ties to even) also rounds

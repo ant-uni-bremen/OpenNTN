@@ -7,7 +7,7 @@
 # case of LOS" from the channel model parameters of clause 6.7.2. The expected values
 # are computed in the test from the tables of spec_tables/tr38811_v15.4.0.json.
 #
-# - The values of Tables 6.7.2-1a to 6.7.2-6b (a: S band, b: Ka band) at the nine
+# - The values of Tables 6.7.2-1a to 6.7.2-8b (a: S band, b: Ka band) at the nine
 #   reference elevation angles: the medians 10 ** mu_lgDS [s], 10 ** mu_lgASA [deg] and
 #   10 ** mu_lgZSA [deg] of the log-normal spreads, as TR 38.901 V16.1.0, Table 7.5-6,
 #   defines lgDS = log10(DS / 1 s), lgASA = log10(ASA / 1 deg) and lgZSA = log10(ZSA /
@@ -43,7 +43,8 @@ ELEVATIONS = SPEC["elevation_angles_deg"]
 # in the Ka band
 SCENARIO_TABLES = {("dur", True): "6.7.2-1", ("dur", False): "6.7.2-2",
                    ("urb", True): "6.7.2-3", ("urb", False): "6.7.2-4",
-                   ("sur", True): "6.7.2-5", ("sur", False): "6.7.2-6"}
+                   ("sur", True): "6.7.2-5", ("sur", False): "6.7.2-6",
+                   ("rur", True): "6.7.2-7", ("rur", False): "6.7.2-8"}
 BANDS = {"a": 2e9, "b": 30e9}
 CASES = [(scenario, los, suffix)
          for (scenario, los) in SCENARIO_TABLES for suffix in BANDS]
@@ -91,13 +92,14 @@ def _reference_elevation(elevation_angle):
 
 @pytest.mark.parametrize("scenario,los,suffix", CASES, ids=CASE_IDS)
 def test_tables_of_the_scenarios(scenario, los, suffix):
-    # The captions of the tables name the scenario, the link state and the band
+    # The captions of the tables name the scenario, the link state and the band; that of
+    # Table 6.7.2-7b ends with a period
     caption = TABLES[SCENARIO_TABLES[(scenario, los)] + suffix]["caption"]
-    match = re.search(r"for (Dense Urban|Urban|Suburban) Scenario \((LOS|NLOS)\) "
-                      r"(?:in|at) (S|Ka) band$", caption)
+    match = re.search(r"for (Dense Urban|Urban|Suburban|Rural) Scenario \((LOS|NLOS)\) "
+                      r"(?:in|at) (S|Ka) band\.?$", caption)
     assert match, caption
-    assert match.groups() == ({"dur": "Dense Urban", "urb": "Urban",
-                               "sur": "Suburban"}[scenario], "LOS" if los else "NLOS",
+    assert match.groups() == ({"dur": "Dense Urban", "urb": "Urban", "sur": "Suburban",
+                               "rur": "Rural"}[scenario], "LOS" if los else "NLOS",
                               {"a": "S", "b": "Ka"}[suffix])
 
 
@@ -139,8 +141,8 @@ def test_outside_the_bands(carrier_frequency):
 
 
 ARGUMENTS = dict(scenario="urb", carrier_frequency=2e9, elevation_angle=30.0, los=True)
-# The error of a wrong scenario names the three scenarios
-SCENARIO_ERROR = "scenario must be one of 'dur', 'urb' and 'sur'"
+# The error of a wrong scenario names the four scenarios
+SCENARIO_ERROR = "scenario must be one of 'dur', 'urb', 'sur' and 'rur'"
 INVALID = [
     (dict(scenario=1), TypeError, SCENARIO_ERROR),
     (dict(scenario="rma"), ValueError, SCENARIO_ERROR),
@@ -197,10 +199,14 @@ def test_types(carrier_frequency, elevation_angle, los):
 
 
 # Every table at 30 degrees, and the extremes of the tables at 10 degrees: the smallest
-# ZSA, 0.0126 deg in the suburban NLOS table of the S band, and the largest K-factors,
-# 31.83 dB and 40.18 dB in the urban LOS tables
+# delay spreads, ASA and ZSA, 10 ** -9.55 s, 10 ** -9.45 deg and 10 ** -4.2 deg in the
+# rural LOS table of the S band and 10 ** -9.68 s, 10 ** -9.74 deg and 10 ** -5.85 deg
+# in that of the Ka band; the smallest ZSA of the other scenarios, 0.0126 deg in the
+# suburban NLOS table of the S band; and the largest K-factors, 31.83 dB and 40.18 dB
+# in the urban LOS tables
 MODEL_CASES = ([(case, 30.0) for case in CASES]
-               + [(("sur", False, "a"), 10.0), (("urb", True, "a"), 10.0),
+               + [(("rur", True, "a"), 10.0), (("rur", True, "b"), 10.0),
+                  (("sur", False, "a"), 10.0), (("urb", True, "a"), 10.0),
                   (("urb", True, "b"), 10.0)])
 
 

@@ -31,7 +31,7 @@ import pytest
 import torch
 from sionna.phy import config
 
-from openntn import Antenna, DenseUrban, SubUrban, Urban
+from openntn import Antenna, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import gen_single_sector_topology
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
@@ -43,7 +43,7 @@ TABLE = dict(zip(ELEVATION_ANGLES, (float(value.split()[0]) for value in
                                     _DATA["tables"]["6.6.6.2.1-1"]["rows"]
                                     ["tropospheric_attenuation"])))
 
-SCENARIOS = {"dur": DenseUrban, "urb": Urban, "sur": SubUrban}
+SCENARIOS = {"dur": DenseUrban, "urb": Urban, "sur": SubUrban, "rur": Rural}
 KA_BAND = [("downlink", 20e9), ("uplink", 30e9)]
 DIRECTIONS = ["downlink", "uplink"]
 # P_fluc at 4 GHz [dB], the value of the example of clause 6.6.6.1.4

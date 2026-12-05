@@ -7,7 +7,7 @@
 
 from openntn import utils   # The code to test
 import unittest   # The test framework
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 import numpy as np
   
 def create_ut_ant(carrier_frequency):
@@ -861,6 +861,68 @@ class Test_SUR(unittest.TestCase):
                                                 enable_pathloss=True,
                                                 enable_shadow_fading=True)
         self.assertTrue("The carrier frequencies of ut antenna, bs antenna and scenario must match" in str(context.exception))
+
+class Test_RUR(unittest.TestCase):
+    # The checks of Test_SUR, for the rural model
+    BAND_ERROR = ("Carrier frequency must be either in S Band (1.9GHz-4GHz) or Ka Band "
+                  "(19GHz - 40GHz)")
+    MATCH_ERROR = ("The carrier frequencies of ut antenna, bs antenna and scenario "
+                   "must match")
+
+    def _model(self, direction, carrier_frequency, ut_frequency=None,
+               bs_frequency=None):
+        return Rural(carrier_frequency=carrier_frequency,
+                     ut_array=create_ut_ant(ut_frequency or carrier_frequency),
+                     bs_array=create_bs_ant(bs_frequency or carrier_frequency),
+                     direction=direction,
+                     elevation_angle=12.5,
+                     enable_pathloss=True,
+                     enable_shadow_fading=True)
+
+    def _assert_refused(self, message, *args, **kwargs):
+        with self.assertRaises(Exception) as context:
+            self._model(*args, **kwargs)
+        self.assertTrue(message in str(context.exception))
+
+    def test_legal_s_band_freq(self):
+        # The lowest, the highest and 10 random frequencies of each direction
+        for direction, low, high in (("downlink", 2.17e9, 2.2e9),
+                                     ("uplink", 1.98e9, 2.01e9)):
+            for carrier_frequency in [low, high, *np.random.uniform(low, high, 10)]:
+                self._model(direction, float(carrier_frequency))
+
+    def test_dl_s_band_too_high(self):
+        self._assert_refused(self.BAND_ERROR, "downlink", 45e9)
+
+    def test_dl_s_band_too_low(self):
+        self._assert_refused(self.BAND_ERROR, "downlink", 1e9)
+
+    def test_dl_s_band_in_ka(self):
+        self._model("downlink", 20e9)
+
+    def test_ul_s_band_too_high(self):
+        self._assert_refused(self.BAND_ERROR, "uplink", 5e9)
+
+    def test_ul_s_band_too_low(self):
+        self._assert_refused(self.BAND_ERROR, "uplink", 1.2e9)
+
+    def test_ul_s_band_in_ka(self):
+        self._model("uplink", 29.8e9)
+
+    def test_ut_freq_incorrect(self):
+        self._assert_refused(self.MATCH_ERROR, "uplink", 29.8e9, ut_frequency=29.9e9)
+
+    def test_bs_freq_incorrect(self):
+        self._assert_refused(self.MATCH_ERROR, "uplink", 29.8e9, bs_frequency=29.9e9)
+
+    def test_channel_freq_incorrect(self):
+        self._assert_refused(self.MATCH_ERROR, "uplink", 29.8e9, ut_frequency=29.9e9,
+                             bs_frequency=29.9e9)
+
+    def test_all_freq_incorrect(self):
+        self._assert_refused(self.MATCH_ERROR, "uplink", 29.8e9, ut_frequency=29.9e9,
+                             bs_frequency=29.98e9)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -31,6 +31,8 @@ from .urban_scenario import UrbanScenario
 from .urban import Urban
 from .sub_urban_scenario import SubUrbanScenario
 from .sub_urban import SubUrban
+from .rural_scenario import RuralScenario
+from .rural import Rural
 
 from .tdl import TDL
 from .cdl import CDL

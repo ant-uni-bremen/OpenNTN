@@ -10,7 +10,7 @@ import pytest
 import torch
 from sionna.phy import config
 
-from openntn import Antenna, DenseUrban, SubUrban, Urban
+from openntn import Antenna, DenseUrban, Rural, SubUrban, Urban
 from openntn.utils import gen_single_sector_topology
 
 BS_HEIGHT = 600000.0
@@ -21,7 +21,7 @@ SPEED_OF_LIGHT = 299792458.0
 CARRIER_FREQUENCIES = [2.0e9, 2.2e9, 2.5e9, 3.0e9, 3.5e9, 4.0e9,
                        20.0e9, 22.5e9, 25.0e9, 27.5e9, 30.0e9]
 ELEVATION_ANGLES = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0]
-SCENARIOS = [(DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur")]
+SCENARIOS = [(DenseUrban, "dur"), (Urban, "urb"), (SubUrban, "sur"), (Rural, "rur")]
 DIRECTIONS = ["downlink", "uplink"]
 
 

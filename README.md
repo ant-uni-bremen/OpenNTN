@@ -21,9 +21,9 @@ PyTorch.
 
 ## Key features
 
-- **Scenarios:** dense urban (`DenseUrban`), urban (`Urban`) and suburban (`SubUrban`),
-  with the parameter tables of TR 38.811 clause 6.7.2 and the fast-fading process of
-  TR 38.901 clause 7.5.
+- **Scenarios:** dense urban (`DenseUrban`), urban (`Urban`), suburban (`SubUrban`) and
+  rural (`Rural`), with the parameter tables of TR 38.811 clause 6.7.2 and the
+  fast-fading process of TR 38.901 clause 7.5.
 - **Link-level models:** `TDL`, the tapped delay line models NTN-TDL-A to NTN-TDL-D of
   TR 38.811 clause 6.9.2, and `CDL`, the clustered delay line models NTN-CDL-A to
   NTN-CDL-D of clause 6.9.1, with the Doppler shift of the satellite and, from TR 38.901
@@ -78,7 +78,7 @@ python -m pip install torch --index-url https://download.pytorch.org/whl/cu126
 ```
 
 The changes of this version are listed in the
-[changelog](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/CHANGELOG.md).
+[changelog](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/CHANGELOG.md).
 
 > **Note:** openntn 2.x requires Sionna 2.x. Installing it into an environment with
 > Sionna 1.x upgrades Sionna to 2.x. For Sionna 1.x and Sionna 0.19, use OpenNTN
@@ -116,7 +116,7 @@ python -m pip uninstall OpenNTN
 The versions 1.0.0 and 0.19.0 are not on PyPI; their installation scripts install the
 version of their tag. The TensorFlow versions of the example notebooks belong to them.
 The
-[migration guide](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/docs/migration.md)
+[migration guide](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/docs/migration.md)
 describes what changes for their users.
 
 ## Quickstart
@@ -169,19 +169,19 @@ in its next `set_topology` or call.
 
 Four Jupyter notebooks show the models at work with Sionna 2 and PyTorch:
 
-- [channel_response.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/example/channel_response.ipynb):
+- [channel_response.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/example/channel_response.ipynb):
   the topology, the path coefficients, the path delays and the frequency response of
   the channels, and their condition numbers in the three scenarios and for different
   heights, elevation angles, numbers of user terminals and carrier frequencies.
-- [BER_sims.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/example/BER_sims.ipynb):
+- [BER_sims.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/example/BER_sims.ipynb):
   an OFDM downlink from a satellite at 600 km in the S band, with LDPC coding and LMMSE
-  equalization, and the uncoded bit error rate of the three scenarios over Eb/N0 with
+  equalization, and the uncoded bit error rate of the four scenarios over Eb/N0 with
   perfect channel knowledge.
-- [ML_based_SIMO_receiver.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/example/ML_based_SIMO_receiver.ipynb):
+- [ML_based_SIMO_receiver.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/example/ML_based_SIMO_receiver.ipynb):
   the neural receiver of Sionna's tutorial "Neural Receiver for OFDM SIMO Systems", in
   PyTorch, trained on the channels of the dense urban scenario and evaluated beside the
   receivers with perfect channel knowledge and with LS channel estimation.
-- [link_level_models.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/example/link_level_models.ipynb):
+- [link_level_models.ipynb](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/example/link_level_models.ipynb):
   the link-level models `TDL` and `CDL`: the power delay profiles of NTN-TDL-A to
   NTN-TDL-D and the parameters of `link_level_parameters`, the Doppler shift of the
   satellite and its pre-compensation in the frequency and in the time domain, the block
@@ -219,7 +219,7 @@ file. The TensorFlow notebooks of the earlier versions belong to the versions fo
 - **User terminals:** outdoors only; `set_topology` raises `ValueError` for indoor user
   terminals.
 
-The [description of the models](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/docs/model.md)
+The [description of the models](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/docs/model.md)
 lists the scope, the conventions and the limits of the models in full, with their
 calibration against 3GPP TR 38.821 and their speed on a GPU.
 
@@ -229,16 +229,16 @@ OpenNTN 2 keeps the names of the models, the antennas and the topology generator
 it is a separate package, `openntn`, built on PyTorch: its inputs and outputs are
 PyTorch tensors, it is installed with pip, and corrections of the models change
 simulation results. The
-[migration guide](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/docs/migration.md)
+[migration guide](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/docs/migration.md)
 lists the changes by topic, with the changes of the API that existing code has to
-follow; the [changelog](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/CHANGELOG.md)
+follow; the [changelog](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/CHANGELOG.md)
 describes every change and correction.
 
 ## Citation
 
 If you use OpenNTN in your research, please cite the version of the software that you
 used, as the
-[citation file](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/CITATION.cff)
+[citation file](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/CITATION.cff)
 of the repository describes it, and the paper that presents the framework:
 
 T. Düe, M. Vakilifard, C. Bockelmann, D. Wübben and A. Dekorsy, "OpenNTN: An
@@ -268,11 +268,11 @@ versions and resolves to the latest one, and the record of each version has its 
 OpenNTN is distributed under the licence expression `MIT AND Apache-2.0`:
 
 - Files derived from NVIDIA Sionna are licensed under the Apache License 2.0
-  ([LICENSE-APACHE](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/LICENSE-APACHE)).
+  ([LICENSE-APACHE](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/LICENSE-APACHE)).
   Their headers keep NVIDIA's copyright notice and, for modified files, state that
   they were modified at the University of Bremen.
 - All other files are licensed under the MIT License
-  ([LICENSE](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.1.0/LICENSE)).
+  ([LICENSE](https://github.com/ant-uni-bremen/OpenNTN/blob/v2.2.0/LICENSE)).
 
 Data files cannot carry a header. The TDL and CDL files in `openntn/models` hold the
 NTN-TDL and NTN-CDL parameters of TR 38.811 (Tables 6.9.1-1 to 6.9.1-4 and 6.9.2-1 to

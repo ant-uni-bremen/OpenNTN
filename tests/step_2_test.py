@@ -6,16 +6,23 @@
 # The LoS states of the 10000 links of each case are independent Bernoulli draws, so the
 # observed fraction is checked with a statistical tolerance, see statistical_checks.py.
 
+import json
+import os
+
 from openntn import utils   # The code to test
 import unittest   # The test framework
 
 import pytest
-from openntn import Antenna, AntennaArray, DenseUrban, SubUrban, Urban
+from openntn import Antenna, AntennaArray, DenseUrban, Rural, SubUrban, Urban
 import numpy as np
 import torch
 import math
 
 from statistical_checks import assert_proportion
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec_tables",
+                       "tr38811_v15.4.0.json"), encoding="ascii") as _f:
+    TABLES = json.load(_f)["tables"]
   
 # Every test of this file takes about a second or more.
 pytestmark = pytest.mark.slow
@@ -420,5 +427,31 @@ class Test_DUR(unittest.TestCase):
         assert_proportion(int(channel_model._scenario.los.sum()), channel_model._scenario.los.numel(), 0.981, f"LoS probability at {elevation_angle} degrees")
         
        
+class Test_RUR(unittest.TestCase):
+
+    def test_rur_los_probabilities(self):
+        # The column "Suburban and Rural scenarios" of Table 6.6.1-1, read from the test
+        # tables
+        carrier_frequency = 2.17e9
+        probabilities = TABLES["6.6.1-1"]["rows"]["suburban_rural"]
+        elevation_angles = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0]
+        for elevation_angle, probability in zip(elevation_angles, probabilities):
+            channel_model = Rural(carrier_frequency=carrier_frequency,
+                                  ut_array=create_ut_ant(carrier_frequency),
+                                  bs_array=create_bs_ant(carrier_frequency),
+                                  direction="downlink",
+                                  elevation_angle=elevation_angle,
+                                  enable_pathloss=True,
+                                  enable_shadow_fading=True)
+            topology = utils.gen_single_sector_topology(
+                batch_size=100, num_ut=100, scenario="rur",
+                elevation_angle=elevation_angle, bs_height=600000.0)
+            channel_model.set_topology(*topology)
+            los = channel_model._scenario.los
+            assert_proportion(int(los.sum()), los.numel(),
+                              float(probability.rstrip("%")) / 100.0,
+                              f"LoS probability at {elevation_angle} degrees")
+
+
 if __name__ == '__main__':
     unittest.main()
